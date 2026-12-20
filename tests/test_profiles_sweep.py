@@ -1,8 +1,11 @@
 """v0.3: saved profiles and the vendor class sweep."""
 import json
 import os
+import pathlib
+import shutil
 import socket
 import sys
+import tempfile
 
 import pytest
 
@@ -148,3 +151,33 @@ def test_cli_sweep_exit_code(monkeypatch, capsys):
     monkeypatch.setattr(cli, "sweep", lambda classes, **kw: (b"\x02" * 6, [(c, []) for c in classes]))
     assert run_cli(monkeypatch, "--sweep-classes", ",PXEClient") == 1
     assert "No replies to any probe." in capsys.readouterr().out
+
+
+@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() != 0, reason="needs root")
+def test_root_does_not_write_or_chown_through_a_planted_symlink(monkeypatch):
+    """Elevated, the user's config folder is untrusted: a symlink there must not be followed as root."""
+    uid = gid = 65534
+    # Not tmp_path: pytest's is under a 0700 folder the other user can't even enter.
+    base = pathlib.Path(tempfile.mkdtemp())
+    base.chmod(0o755)
+    secret = base / "root-only"
+    secret.mkdir(mode=0o700)
+    home = base / "home"
+    home.mkdir()
+    os.chown(home, uid, gid)
+    monkeypatch.setenv("DHCPOF_OWNER", f"{uid}:{gid}")
+
+    # The config folder itself is a symlink to somewhere only root may write.
+    (home / "cfg").symlink_to(secret)
+    monkeypatch.setenv("DHCPOF_CONFIG_DIR", str(home / "cfg"))
+    with pytest.raises(OSError):
+        profiles.put("x", {"mode": "discover"})
+    assert os.listdir(secret) == [] and secret.stat().st_uid == 0
+
+    # The ordinary case still works, and the file is the user's.
+    monkeypatch.setenv("DHCPOF_CONFIG_DIR", str(home / "real"))
+    profiles.put("x", {"mode": "discover"})
+    assert profiles.get("x") == {"mode": "discover"}
+    assert (home / "real" / "profiles.json").stat().st_uid == uid
+    assert (home / "real").stat().st_uid == uid
+    shutil.rmtree(base)

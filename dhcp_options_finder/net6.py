@@ -15,13 +15,21 @@ from . import dhcpv6, ra
 from .net import ProbeError, default_interface, get_interface, parse_mac
 
 
+def _system32(*parts):
+    """Full path to a Windows tool. By name, Windows looks beside the running program and in the
+    current folder before System32, and this runs elevated, often from a Downloads folder."""
+    root = os.environ.get("SYSTEMROOT") or r"C:\Windows"
+    return os.path.join(root, "System32", *parts)
+
+
 def iface_index(iface):
     """OS interface index (needed for link-local scope and multicast)."""
     if os.name == "nt":
         if iface.get("ip6ll_scope", "") and iface["ip6ll_scope"].isdigit():
             return int(iface["ip6ll_scope"])
         try:  # psutil names are friendly names ("Ethernet"); netsh lists Idx -> Name
-            out = subprocess.run(["netsh", "interface", "ipv6", "show", "interfaces"],
+            out = subprocess.run([_system32("netsh.exe"), "interface", "ipv6", "show",
+                                  "interfaces"],
                                  capture_output=True, text=True, timeout=10).stdout
         except (OSError, subprocess.SubprocessError) as e:
             raise ProbeError(f"Couldn't look up the IPv6 interface index: {e}") from e
@@ -149,7 +157,8 @@ def windows_routers(state):
 
 def _windows_ra(iface, idx, timeout, log):
     try:
-        out = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+        out = subprocess.run([_system32("WindowsPowerShell", "v1.0", "powershell.exe"),
+                              "-NoProfile", "-NonInteractive", "-Command",
                               _WIN_PS.replace("__IDX__", str(int(idx)))],
                              capture_output=True, text=True, timeout=max(timeout, 5) + 20)
     except (OSError, subprocess.SubprocessError) as e:
