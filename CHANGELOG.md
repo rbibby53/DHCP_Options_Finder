@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-20
+
 ### Security
 - **Profiles under sudo:** when the app runs as root for someone (sudo, or the macOS admin relaunch), `profiles.json` is now written by a child process that has dropped to that user. Before, root wrote into the user's config folder and then `chown`ed the folder and file by path, so a symlink planted there (`~/.config/dhcp-options-finder` pointing at `/etc/cron.d`, say) got a root-written file and was handed to the user.
 - **Windows:** `netsh` and PowerShell are started by their full System32 path. By name, Windows looks beside the running program and in the current folder first, and the app runs elevated, often straight from Downloads.
@@ -73,7 +75,8 @@ First release.
 - Running from source needs Python 3.11 or newer.
 - The Linux build needs glibc 2.39+ (Fedora 40+, Ubuntu 24.04+, Debian 13, RHEL 10).
 
-[Unreleased]: https://github.com/rbibby53/DHCP_Options_Finder/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/rbibby53/DHCP_Options_Finder/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/rbibby53/DHCP_Options_Finder/releases/tag/v0.4.1
 [0.4.0]: https://github.com/rbibby53/DHCP_Options_Finder/releases/tag/v0.4.0
 [0.3.0]: https://github.com/rbibby53/DHCP_Options_Finder/releases/tag/v0.3.0
 [0.2.0]: https://github.com/rbibby53/DHCP_Options_Finder/releases/tag/v0.2.0
