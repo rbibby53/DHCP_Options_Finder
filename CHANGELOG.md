@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Security
+- **Profiles under sudo:** when the app runs as root for someone (sudo, or the macOS admin relaunch), `profiles.json` is now written by a child process that has dropped to that user. Before, root wrote into the user's config folder and then `chown`ed the folder and file by path, so a symlink planted there (`~/.config/dhcp-options-finder` pointing at `/etc/cron.d`, say) got a root-written file and was handed to the user.
+- **Windows:** `netsh` and PowerShell are started by their full System32 path. By name, Windows looks beside the running program and in the current folder first, and the app runs elevated, often straight from Downloads.
+
 ## [0.4.0] - 2026-11-10
 
 ### Added

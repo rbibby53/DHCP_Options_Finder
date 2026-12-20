@@ -73,20 +73,50 @@ def load():
         return {}
 
 
-def _save(data):
-    d = config_dir()
+def _write(d, text):
     os.makedirs(d, exist_ok=True)
-    tmp = path() + ".tmp"
+    tmp = os.path.join(d, "profiles.json.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, sort_keys=True)
-    os.replace(tmp, path())
+        f.write(text)
+    os.replace(tmp, os.path.join(d, "profiles.json"))
+
+
+def _write_as(owner, d, text):
+    """Write the file as `owner`, in a child that has given up root for good.
+
+    The folder belongs to the user, so anything in it can be a symlink they (or something
+    running as them) put there. Root writing or chown-ing through one hands over whatever it
+    points at; a process that is only that user can't touch more than they already could.
+    A child rather than seteuid(), which would drop root under a probe on another thread.
+    """
+    uid, gid = owner
+    pid = os.fork()
+    if pid == 0:
+        code = 1
+        try:
+            os.setgroups([gid])
+            os.setgid(gid)
+            os.setuid(uid)
+            _write(d, text)
+            code = 0
+        except OSError as e:
+            code = e.errno if e.errno and 0 < e.errno < 256 else 1
+        finally:
+            os._exit(code)
+    _, status = os.waitpid(pid, 0)
+    code = os.waitstatus_to_exitcode(status)
+    if code:
+        raise OSError(code if code > 0 else 0, f"Couldn't write {os.path.join(d, 'profiles.json')}"
+                      + (f": {os.strerror(code)}" if code > 1 else ""))
+
+
+def _save(data):
+    text = json.dumps(data, indent=2, sort_keys=True)
     owner = _owner()
-    if owner and hasattr(os, "chown"):
-        for p in (d, path()):
-            try:
-                os.chown(p, *owner)
-            except OSError:
-                pass
+    if owner and owner[0] != 0 and hasattr(os, "fork") and os.geteuid() == 0:
+        _write_as(owner, config_dir(), text)
+    else:
+        _write(config_dir(), text)
 
 
 def clean(settings):
