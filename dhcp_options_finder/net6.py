@@ -18,7 +18,7 @@ from .net import ProbeError, default_interface, get_interface, parse_mac
 def _system32(*parts):
     """Full path to a Windows tool. By name, Windows looks beside the running program and in the
     current folder before System32, and this runs elevated, often from a Downloads folder."""
-    root = os.environ.get("SystemRoot") or r"C:\Windows"
+    root = os.environ.get("SYSTEMROOT") or r"C:\Windows"
     return os.path.join(root, "System32", *parts)
 
 
